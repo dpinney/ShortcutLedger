@@ -1,0 +1,194 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		00000000000000000000000A = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+		};
+		00000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+		};
+		00000000000000000000000C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (00000000000000000000000A, 00000000000000000000000B, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = org.pinney.ShortcutLedger;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Shortcut Ledger";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				MARKETING_VERSION = 1.0;
+                INFOPLIST_FILE = App/Info.plist;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3", );
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+		};
+		000000000000000000000015 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = org.pinney.ShortcutLedger;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Shortcut Ledger";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				MARKETING_VERSION = 1.0;
+                INFOPLIST_FILE = App/Info.plist;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3", );
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+		};
+		000000000000000000000016 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (000000000000000000000014, 000000000000000000000015, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000004 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = ShortcutLedger.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		000000000000000000000005 = {
+			isa = PBXGroup;
+			children = (000000000000000000000004, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		00000000000000000000001E = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/Actions.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000028 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000001E;
+		};
+		00000000000000000000001F = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/LocalLog.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000029 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000001F;
+		};
+		000000000000000000000020 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/ShortcutLedger.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002A = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000020;
+		};
+		000000000000000000000021 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Storage/Ledger.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002B = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000021;
+		};
+		000000000000000000000038 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        000000000000000000000039 = {isa = PBXBuildFile; fileRef = 000000000000000000000038; };
+        000000000000000000000003 = {
+			isa = PBXGroup;
+			children = (000000000000000000000038, 00000000000000000000001E, 00000000000000000000001F, 000000000000000000000020, 000000000000000000000021, 000000000000000000000005, );
+			sourceTree = "<group>";
+		};
+		000000000000000000000032 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (000000000000000000000028, 000000000000000000000029, 00000000000000000000002A, 00000000000000000000002B, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000033 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000034 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (000000000000000000000039, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000002 = {
+			isa = PBXNativeTarget;
+			name = ShortcutLedger;
+			productName = ShortcutLedger;
+			productReference = 000000000000000000000004;
+			productType = "com.apple.product-type.application";
+			buildConfigurationList = 000000000000000000000016;
+			buildPhases = (000000000000000000000032, 000000000000000000000033, 000000000000000000000034, );
+			buildRules = ();
+			dependencies = ();
+		};
+		000000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+			};
+			buildConfigurationList = 00000000000000000000000C;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, );
+			mainGroup = 000000000000000000000003;
+			productRefGroup = 000000000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (000000000000000000000002, );
+		};
+	};
+	rootObject = 000000000000000000000001;
+}
