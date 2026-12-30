@@ -75,7 +75,8 @@ def prepare():
         require(info["CFBundleShortVersionString"] == app_info["CFBundleShortVersionString"],
                 "Marketing version mismatch: " + path.name)
         require(info["CFBundleSupportedPlatforms"] == ["iPhoneOS"], "Expected an iPhone archive")
-        subprocess.run(["lipo", "-verify_arch", "arm64", path / info["CFBundleExecutable"]], check=True)
+        archs = subprocess.check_output(["lipo", "-archs", path / info["CFBundleExecutable"]], text=True).split()
+        require("arm64" in archs, "Missing arm64 slice: " + path.name)
         print("Verified", expected, version)
         if not team:
             continue
