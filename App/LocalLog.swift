@@ -41,6 +41,25 @@ actor LocalLog {
     }
     func begin(_ name: String) throws -> String { try store().begin(name) }
     func finish(_ run: String) throws { try store().finish(run) }
-    func entries() throws -> [Entry] { try store().entries() }
+    private var monitor: ChangeMonitor?
+    private var nextUpdate = Date.distantPast
+
+    func snapshot(force: Bool) throws -> Timeline? {
+        let ledger = try store()
+        if monitor == nil { monitor = try ChangeMonitor(url: ledger.url) }
+        let changed = try monitor?.changed() ?? true
+        let now = Date()
+        if !force && !changed && now < nextUpdate { return nil }
+        nextUpdate = .distantPast
+        let timeline = Timeline(try ledger.entries())
+        let nextDue = timeline.runs.values.compactMap { run in
+            run.finish == nil && !run.overdue ? run.start?.addingTimeInterval(Ledger.grace) : nil
+        }.min()
+        let prune = timeline.entries.last?.time.addingTimeInterval(Ledger.lifetime + 1)
+        nextUpdate = [nextDue, prune, now.addingTimeInterval(300)].compactMap { $0 }.min() ?? .distantPast
+        return timeline
+    }
+
+    func remove(_ item: Entry) throws { try store().remove(item) }
     func clear() throws { try store().clear() }
 }

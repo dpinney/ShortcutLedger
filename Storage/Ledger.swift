@@ -64,6 +64,7 @@ struct Ledger: Sendable {
                   run TEXT, kind TEXT NOT NULL CHECK(kind IN ('begin','message','finish')),
                   CHECK(kind='message' OR run IS NOT NULL));
                 CREATE INDEX IF NOT EXISTS bytime ON events(stamp,id);
+                CREATE INDEX IF NOT EXISTS byrun ON events(run) WHERE run IS NOT NULL;
                 CREATE UNIQUE INDEX IF NOT EXISTS markers ON events(run,kind) WHERE kind!='message';
                 """)
             try db.execute("DELETE FROM events WHERE stamp < ?", [.number(now.timeIntervalSince1970 - Self.lifetime)])
@@ -84,7 +85,7 @@ struct Ledger: Sendable {
 
     // Guardrail only. Do not pass personal content or raw responses.
     private func sensitive(_ text: String) -> Bool {
-        text.range(of: #"(?i)(https?://|bearer\s+|(?:authorization|api[_-]?key|password|(?:access[_-]?)?token)\s*[:=])"#,
+        text.range(of: #"(?i)(https?://|bearer\s+|(?:authorization|api[_-]?key|password|passwd|secret|cookie|(?:refresh[_-]?|access[_-]?)?token)\s*[:=])"#,
                    options: .regularExpression) != nil
     }
 
@@ -128,6 +129,17 @@ struct Ledger: Sendable {
                 e.overdue = now.timeIntervalSince(row.time) >= Self.grace
             }
             return e
+        }
+    }
+
+    // Never delete a single lifecycle marker. Delete the run as a unit.
+    func remove(_ item: Entry) throws {
+        try transaction(nil) { db, _ in
+            if let run = item.run {
+                try db.execute("DELETE FROM events WHERE run=?", [.text(run)])
+            } else {
+                try db.execute("DELETE FROM events WHERE run IS NULL AND id=CAST(? AS INTEGER)", [.text(String(item.id))])
+            }
         }
     }
 
@@ -213,5 +225,112 @@ private final class DB {
                               shortcut: name, level: level, message: message, run: string(s, 5), kind: kind))
         }
         return rows
+    }
+}
+
+// Run summaries never confuse an interrupted run with a logged failure.
+struct RunSummary: Identifiable {
+    let id: String
+    let events: [Entry]   // chronological, independent of the list's search filters
+    let start: Date?
+    let finish: Date?
+    let errors: Int
+    let warnings: Int
+    let overdue: Bool
+    var duration: TimeInterval? {
+        guard let start, let finish, finish >= start else { return nil }
+        return finish.timeIntervalSince(start)
+    }
+    var status: String {
+        if start == nil { return "Partial history" }
+        if finish != nil { return "Finished" }
+        return overdue ? "Missing finish" : "In progress"
+    }
+
+    init(id: String, rows: [Entry]) {
+        self.id = id
+        events = rows.reversed()
+        start = rows.first(where: { $0.kind == .begin })?.time
+        finish = rows.first(where: { $0.kind == .finish })?.time
+        errors = rows.filter { $0.level == .error }.count
+        warnings = rows.filter { $0.level == .warning }.count
+        overdue = rows.contains(where: \.overdue)
+    }
+}
+
+struct Timeline {
+    let entries: [Entry]
+    let runs: [String: RunSummary]
+    let names: [String]
+    let overdue: Int
+    private let search: [String]
+    init(_ rows: [Entry] = []) {
+        entries = rows
+        names = Set(rows.map(\.shortcut)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        overdue = rows.filter(\.overdue).count
+        var groups: [String: [Entry]] = [:]
+        for row in rows {
+            if let id = row.run { groups[id, default: []].append(row) }
+        }
+        runs = Dictionary(uniqueKeysWithValues: groups.map { ($0.key, RunSummary(id: $0.key, rows: $0.value)) })
+        search = rows.map { row in
+            Self.normalize([row.shortcut, row.message, row.level.rawValue, row.kind.rawValue,
+                            row.run ?? "", row.time.ISO8601Format()].joined(separator: " "))
+        }
+    }
+    private static func normalize(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+
+    func filter(query: String, name: String?, level: Level?, missingOnly: Bool) -> [Entry] {
+        let terms = Self.normalize(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        return entries.enumerated().compactMap { index, entry in
+            guard name == nil || entry.shortcut == name, level == nil || level == entry.level else { return nil }
+            if missingOnly && !(entry.run.flatMap { runs[$0]?.overdue } ?? false) { return nil }
+            guard terms.allSatisfy({ search[index].contains($0) }) else { return nil }
+            return entry
+        }
+    }
+
+    // Collapse matching events by first occurrence to preserve last-activity order.
+    func grouped(_ rows: [Entry]) -> [RunSummary] {
+        var seen = Set<String>()
+        return rows.compactMap { entry in
+            guard let id = entry.run, seen.insert(id).inserted else { return nil }
+            return runs[id]
+        }
+    }
+
+    static func sample(at now: Date) -> Timeline {
+        let a = "run:example-upload", b = "run:example-receipt"
+        func row(_ id: Int64, _ age: Double, _ level: Level, _ text: String, _ run: String?,
+                 _ kind: Kind = .message, overdue: Bool = false) -> Entry {
+            Entry(id: id, time: now.addingTimeInterval(-age),
+                  shortcut: run == a ? "Drive upload" : run == b ? "File receipt" : "Morning brief",
+                  level: level, message: text, run: run, kind: kind, overdue: overdue)
+        }
+        return Timeline([
+            row(8, 25, .note, "Finished", a, .finish),
+            row(7, 25.1, .error, "Retry failed with HTTP 503", a),
+            row(6, 30, .warning, "Server unavailable. Retrying in 5 seconds.", a),
+            row(5, 31, .note, "Uploading sample.pdf", a),
+            row(4, 31.5, .note, "Began", a, .begin),
+            row(3, 1150, .note, "Waiting for a folder", b),
+            row(2, 1151, .note, "Began", b, .begin, overdue: true),
+            row(1, 3600, .note, "Collected 6 events", nil)
+        ])
+    }
+}
+
+// Poll a cheap per-connection change counter only while the console is foregrounded.
+// All writes, even in-process App Intent calls, use other connections.
+final class ChangeMonitor {
+    private let db: DB
+    private var version: Int64 = -1
+    init(url: URL) throws { db = try DB(url, 150) }
+    func changed() throws -> Bool {
+        let previous = version
+        try db.execute("PRAGMA data_version", []) { version = sqlite3_column_int64($0, 0) }
+        return version != previous
     }
 }

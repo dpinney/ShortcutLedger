@@ -3,13 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
-mkdir "$d/demo" "$d/stop" "$d/writers"
+mkdir "$d/timeline" "$d/demo" "$d/stop" "$d/writers"
 swiftc --version
 swiftc -frontend -parse App/*.swift
 echo 'PASS Apple-only source parsed (syntax only).'
 swiftc -swift-version 6 "$@" -typecheck Storage/Ledger.swift App/LocalLog.swift
 swiftc -swift-version 6 "$@" Storage/Ledger.swift Tests/Proof.swift -lsqlite3 -o "$d/proof"
 "$d/proof" demo "$d/demo"
+"$d/proof" timeline "$d/timeline"
 swiftc -swift-version 6 "$@" Storage/Ledger.swift Mac/ReadExport.swift -lsqlite3 -o "$d/read-log"
 "$d/read-log" "$d/demo/demo.json" "Simulated 503" > "$d/result"
 test "$(wc -l < "$d/result" | tr -d ' ')" = 2

@@ -15,6 +15,31 @@ private func rejects(_ f: () throws -> Void) {
         let db = Ledger(url: folder.appendingPathComponent("events.db"))
         let now = Date(timeIntervalSince1970: 1798668000) // synthetic clock
         switch args[1] {
+        case "timeline":
+            let example = Timeline.sample(at: now)
+            let shown = example.filter(query: "dRivé 503", name: nil, level: .error, missingOnly: false)
+            try require(shown.count == 1 && example.grouped(shown).first?.events.count == 5, "full context")
+            let run = example.grouped(shown)[0]
+            try require(run.errors == 1 && run.warnings == 1 && run.duration == 6.5, "counts")
+            try require(run.events.map(\.id) == [4,5,6,7,8], "run order")
+            try require(example.grouped(example.entries).count == 2 && example.overdue == 1, "summary")
+            try require(example.filter(query: "", name: "File receipt", level: nil, missingOnly: true).count == 2, "entire overdue run")
+            let monitor = try ChangeMonitor(url: db.url)
+            try require(try monitor.changed(), "initial change")
+            let token = try db.begin("Synthetic")
+            try db.log(.note, "first", for: token)
+            try db.finish(token)
+            try db.log(.warning, "second", for: "Synthetic")
+            try require(try monitor.changed(), "new events")
+            try require(try !monitor.changed(), "idle")
+            let rows = try db.entries()
+            try db.remove(rows[1])
+            try require(try db.entries().map(\.message) == ["second"], "delete complete run only")
+            try require(try monitor.changed(), "deletion")
+            try db.remove(rows[0])
+            try require(try db.entries().isEmpty, "delete standalone")
+            try require(Timeline.sample(at: now).entries.count == 8, "demo isolation")
+            print("PASS live changes, grouped search, duration, overdue run, scoped erasure and demo isolation.")
         case "writer":
             for i in 0..<100 {
                 try db.log(.note, "event-\(args[3])-\(i)", for: "Writer", at: now)
