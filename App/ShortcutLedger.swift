@@ -59,17 +59,25 @@ private final class Console: ObservableObject {
     @Published var focused: Entry?
     @Published var paused = false
     private var revision = 0
+    private var activeRefresh: Int?
 
     func refresh(force: Bool = true) async {
-        guard !sample, !paused || force else { return }
+        // A background poll must never invalidate the explicit read after a deletion.
+        guard !sample, force || (!paused && activeRefresh == nil) else { return }
         revision += 1
         let ticket = revision
+        activeRefresh = ticket
+        defer { if activeRefresh == ticket { activeRefresh = nil } }
         do {
             let snapshot = try await LocalLog.shared.snapshot(force: force)
             guard !Task.isCancelled, ticket == revision, !sample else { return }
-            if let snapshot { timeline = snapshot }
+            if let snapshot {
+                timeline = snapshot
+                if timeline.entries.isEmpty { paused = false }
+                if let name, !timeline.names.contains(name) { self.name = nil }
+            }
             loaded = true
-            problem = nil
+            if force { problem = nil }
         } catch {
             if ticket == revision { problem = error.localizedDescription }
         }
@@ -95,7 +103,6 @@ private final class Console: ObservableObject {
                 if let item { try await LocalLog.shared.remove(item) }
                 else { try await LocalLog.shared.clear(); reset(); runsOnly = false }
                 await refresh()
-                if let name, !timeline.names.contains(name) { self.name = nil }
             } catch { problem = error.localizedDescription }
         }
     }
